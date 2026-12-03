@@ -8,25 +8,26 @@ app.setName('Hermes Nudge');
 const legacyUserData=app.getPath('userData');app.setName('Woof');app.setPath('userData',legacyUserData);
 // Isolate Chromium preferences as well as connection files when using an explicit data directory.
 if(process.env.HERMES_NUDGE_DATA_DIR){fs.mkdirSync(process.env.HERMES_NUDGE_DATA_DIR,{recursive:true,mode:0o700});app.setPath('userData',path.resolve(process.env.HERMES_NUDGE_DATA_DIR));}
-let mascot,panel,panelReady,releaseTimer,dragSaveTimer,badgeBusy=false,quitting=false,connection=null,configError='';
-const MASCOT_WIDTH=64,MASCOT_HEIGHT=72;let notificationSettings,seenNotifications=new Set(),latestState=null,stateOwner=null,latestStateAt=0,stateFlight=null,stateExpiry,cachedOnOpen=false;
+let mascot,panel,panelReady,releaseTimer,dragSaveTimer,badgeBusy=false,quitting=false,connection=null,configError='',panelPinned=true;
+const MASCOT_WIDTH=64,MASCOT_HEIGHT=72;let notificationSettings,seenNotifications=new Set(),latestState=null,stateOwner=null,latestStateAt=0,stateFlight=null,stateExpiry,cachedOnOpen=false,observedConnection=null;
 const launchTimestamp=new Date().toISOString();
 const userDir=()=>process.env.HERMES_NUDGE_DATA_DIR||app.getPath('userData');
 const configPath=()=>path.join(userDir(),'connection.json');
 function ensureDir(){fs.mkdirSync(userDir(),{recursive:true,mode:0o700});}
 function loadNotificationSettings(){
  const file=path.join(userDir(),'notification-settings.json');
- try{const stored=JSON.parse(fs.readFileSync(file,'utf8'));if(!Number.isFinite(Date.parse(stored.since)))throw Error('Invalid cutoff');notificationSettings={since:stored.since,watchdog:stored.watchdog===true,heartbeat:stored.heartbeat===true,cron:stored.cron===true,sound:['woof','howl','none'].includes(stored.sound)?stored.sound:'woof',sourceEnabledAt:stored.sourceEnabledAt||{}};}
- catch{notificationSettings={since:launchTimestamp,watchdog:false,heartbeat:false,cron:false,sound:'woof'};saveNotificationSettings();}
+ try{const stored=JSON.parse(fs.readFileSync(file,'utf8'));if(!Number.isFinite(Date.parse(stored.since)))throw Error('Invalid cutoff');notificationSettings={since:stored.since,watchdog:stored.watchdog===true,heartbeat:stored.heartbeat===true,cron:stored.cron===true,autoOpen:stored.autoOpen!==false,sound:['woof','howl','none'].includes(stored.sound)?stored.sound:'woof',sourceEnabledAt:stored.sourceEnabledAt||{}};}
+ catch{notificationSettings={since:launchTimestamp,watchdog:false,heartbeat:false,cron:false,autoOpen:true,sound:'woof'};saveNotificationSettings();}
 }
 function saveNotificationSettings(){const file=path.join(userDir(),'notification-settings.json');fs.writeFileSync(file+'.new',JSON.stringify(notificationSettings),{mode:0o600});fs.renameSync(file+'.new',file);}
 function loadSeenNotifications(){try{const items=JSON.parse(fs.readFileSync(path.join(userDir(),'notification-seen.json'),'utf8'));seenNotifications=new Set(items.filter(v=>typeof v==='string').slice(-2000));}catch{seenNotifications=new Set();}}
 function observeNotifications(items){
- const prefix=connection?.serverUrl||'';let newUnread=0,changed=false;
- for(const item of items){const key=prefix+'|'+item.id;if(!seenNotifications.has(key)){seenNotifications.add(key);changed=true;if(!item.read&&(!notificationSettings.sourceEnabledAt?.[notificationKind(item)]||Date.parse(item.created_at)>=notificationSettings.sourceEnabledAt[notificationKind(item)]))newUnread++;}}
+ const prefix=connection?.serverUrl||'',baseline=observedConnection!==connection;observedConnection=connection;let newUnread=0,changed=false;const arrivals=[];
+ for(const item of items){const key=prefix+'|'+item.id;if(!seenNotifications.has(key)){seenNotifications.add(key);changed=true;if(!item.read&&(!notificationSettings.sourceEnabledAt?.[notificationKind(item)]||Date.parse(item.created_at)>=notificationSettings.sourceEnabledAt[notificationKind(item)])){newUnread++;arrivals.push(item.id);}}}
  if(changed){while(seenNotifications.size>2000)seenNotifications.delete(seenNotifications.values().next().value);const file=path.join(userDir(),'notification-seen.json');fs.writeFileSync(file+'.new',JSON.stringify([...seenNotifications]),{mode:0o600});fs.renameSync(file+'.new',file);}
  mascot?.webContents.send('badge-update',Math.min(99,items.filter(n=>!n.read).length));
  if(newUnread)mascot?.webContents.send('notification-arrived',{sound:notificationSettings.sound,count:newUnread});
+ if(!baseline&&arrivals.length&&notificationSettings.autoOpen)openNotificationResults(arrivals).catch(()=>{});
 }
 function loadConnection(){
  if(!fs.existsSync(configPath()))return;
@@ -37,10 +38,12 @@ function publicConfig(){return {configured:!!connection,serverUrl:connection?.se
 function trusted(e){return e.sender===panel?.webContents&&e.senderFrame===panel.webContents.mainFrame;}
 function wireInvoke(channel,handler){ipcMain.handle(channel,async(e,...args)=>{if(!trusted(e))return {error:'Untrusted caller'};try{return await handler(...args);}catch(err){return {error:String(err.message||'Operation failed')}};});}
 wireInvoke('connection-get',()=>publicConfig());
+wireInvoke('panel-preferences',()=>({pinned:panelPinned}));
+wireInvoke('panel-pin',value=>{if(typeof value!=='boolean')throw Error('Invalid pin preference.');ensureDir();const file=path.join(userDir(),'panel-preferences.json');fs.writeFileSync(file+'.new',JSON.stringify({pinned:value}),{mode:0o600});fs.renameSync(file+'.new',file);panelPinned=value;panel?.setAlwaysOnTop(value);return {pinned:panel?.isAlwaysOnTop()??panelPinned};});
 wireInvoke('startup-get',()=>startup.get());
 wireInvoke('startup-set',enabled=>startup.set(enabled));
 wireInvoke('open-link',async value=>{const url=validateExternalLink(value);if(connection&&new URL(url).hostname===new URL(connection.serverUrl).hostname)throw Error('Bridge-local links cannot be opened.');await shell.openExternal(url);return {ok:true};});
-wireInvoke('notifications-set',input=>{for(const key of ['watchdog','heartbeat','cron'])if(typeof input?.[key]!=='boolean')throw Error('Invalid notification preference.');if(!['woof','howl','none'].includes(input.sound))throw Error('Invalid notification sound.');const sourceEnabledAt={...notificationSettings.sourceEnabledAt};for(const key of ['watchdog','heartbeat','cron'])if(input[key]&&!notificationSettings[key])sourceEnabledAt[key]=Date.now();notificationSettings={...notificationSettings,sourceEnabledAt,watchdog:input.watchdog,heartbeat:input.heartbeat,cron:input.cron,sound:input.sound};if(input.sound==='none')mascot?.webContents.send('sound-preview',{sound:'none'});saveNotificationSettings();refreshBackgroundBadge();return notificationSettings;});
+wireInvoke('notifications-set',input=>{for(const key of ['watchdog','heartbeat','cron'])if(typeof input?.[key]!=='boolean')throw Error('Invalid notification preference.');if(typeof input.autoOpen!=='boolean')throw Error('Invalid automatic opening preference.');if(!['woof','howl','none'].includes(input.sound))throw Error('Invalid notification sound.');const sourceEnabledAt={...notificationSettings.sourceEnabledAt};for(const key of ['watchdog','heartbeat','cron'])if(input[key]&&!notificationSettings[key])sourceEnabledAt[key]=Date.now();notificationSettings={...notificationSettings,sourceEnabledAt,watchdog:input.watchdog,heartbeat:input.heartbeat,cron:input.cron,autoOpen:input.autoOpen,sound:input.sound};if(input.sound==='none')mascot?.webContents.send('sound-preview',{sound:'none'});saveNotificationSettings();refreshBackgroundBadge();return notificationSettings;});
 wireInvoke('sound-preview',sound=>{if(!['woof','howl','none'].includes(sound))throw Error('Invalid notification sound.');mascot?.webContents.send('sound-preview',{sound});return {ok:true};});
 wireInvoke('token-copy',async value=>{
  if(typeof value!=='string'||!value||value.length>4096||/\s/.test(value))throw Error('Enter a token first; tokens must not contain spaces.');
@@ -69,6 +72,7 @@ if(!app.requestSingleInstanceLock())app.quit();else{
  app.on('second-instance',()=>{mascot?.show();if(panel)showPanel();});
  app.whenReady().then(async()=>{
   app.dock?.hide();ensureDir();loadNotificationSettings();loadSeenNotifications();loadConnection();
+  try{const prefs=JSON.parse(fs.readFileSync(path.join(userDir(),'panel-preferences.json'),'utf8'));panelPinned=prefs.pinned!==false;}catch{}
   const area=screen.getPrimaryDisplay().workArea;let saved={x:area.x+area.width-112,y:area.y+area.height-132};
   try{const pos=JSON.parse(fs.readFileSync(path.join(userDir(),'position.json'),'utf8'));if(Number.isFinite(pos.x)&&Number.isFinite(pos.y))saved=pos;}catch{}
   const display=screen.getDisplayNearestPoint({x:Math.round(saved.x),y:Math.round(saved.y)});
@@ -88,7 +92,7 @@ function preparePanel(){
  if(!panel){cachedOnOpen=true;
   const area=screen.getPrimaryDisplay().workArea;
   panel=new BrowserWindow({frame:false,show:false,resizable:false,alwaysOnTop:true,skipTaskbar:true,width:440,height:Math.min(750,area.height-32),transparent:process.platform==='darwin',backgroundColor:process.platform==='darwin'?'#00000000':'#182026',visualEffectState:'active',hasShadow:true,roundedCorners:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:true}});
-  const current=panel;if(process.platform==='darwin')current.setBackgroundColor('rgba(0,0,0,0)');secureWindow(current);
+  const current=panel;current.setAlwaysOnTop(panelPinned);if(process.platform==='darwin')current.setBackgroundColor('rgba(0,0,0,0)');secureWindow(current);
   current.on('close',e=>{if(!quitting){e.preventDefault();hidePanel();}});
   current.on('closed',()=>{if(panel===current){panel=null;panelReady=null;}});
   current.webContents.once('did-finish-load',()=>current.webContents.send('panel-visibility',current.isVisible()));
@@ -103,6 +107,12 @@ function hidePanel(){
  if(!panel)return;panel.webContents.send('panel-visibility',false);panel.hide();clearTimeout(releaseTimer);
  // Release hidden renderers; Hermes keeps tasks running.
  schedulePanelRelease();
+}
+async function openNotificationResults(ids){
+ const reveal=!panel?.isVisible();
+ // Never refocus an already-visible reader or interrupt a settings dialog.
+ if(reveal)await showPanel();
+ panel?.webContents.send('open-notifications',{ids,reveal});
 }
 async function showSettings(){await showPanel();panel?.webContents.send('show-settings');}
 async function refreshBackgroundBadge(){

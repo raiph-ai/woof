@@ -23,6 +23,10 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 from concurrent.futures import ThreadPoolExecutor
+from night_shift import NightShift
+from lookout import Lookout
+from desktop_chat import DesktopChat
+from barks import Barks
 
 PROJECT = Path(__file__).resolve().parent
 MAX_BODY = 65536
@@ -365,6 +369,10 @@ class Companion:
                     self._notify(db, 'request-' + row['id'], row['title'],
                                  'Backend restarted before completion; not retried automatically.')
         os.chmod(self.db_path, 0o600)
+        self.night_shift = NightShift(self)
+        self.lookout = Lookout(self)
+        self.desktop_chat = DesktopChat(self)
+        self.barks = Barks(self.desktop_chat.homes, self.desktop_chat.root)
         self.last_history_check = float('-inf')
         with self.connect() as db:
             db.execute("INSERT OR IGNORE INTO meta VALUES ('coaching_settings',?)",
@@ -1009,6 +1017,8 @@ class Companion:
             db.execute('INSERT OR REPLACE INTO meta VALUES (?,?)', ('response-cleanup-v1:' + jid, now()))
 
     def poll(self):
+        self.night_shift.schedule()
+        self.lookout.schedule()
         self.poll_todos()
         try:
             self.poll_messages()
@@ -1409,6 +1419,10 @@ class Companion:
 
     def close(self):
         self.stop.set()
+        self.desktop_chat.close()
+        self.barks.close()
+        self.lookout.close()
+        self.night_shift.close()
         self.pool.shutdown(wait=True)
 
 
@@ -1518,10 +1532,30 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/info':
             self.send(200, {'kind': 'hermes-nudge', 'protocol_version': 1,
                             'profile': self.server.companion.profile,
+                            'capabilities': ['desktop-chat-v1', 'barks-v1'],
                             'origin': self.server.origin, 'tls': self.server.tls})
+            return
+        if url.path == '/api/chat-profiles':
+            self.send(200, self.server.companion.desktop_chat.profiles())
+            return
+        if url.path == '/api/barks':
+            self.send(200, self.server.companion.barks.state())
             return
         if url.path == '/api/coaching-settings':
             self.send(200, self.server.companion.coaching_settings())
+            return
+        if url.path in ('/api/lookout', '/api/lookout-sources'):
+            try:
+                lookout = self.server.companion.lookout
+                self.send(200, lookout.sources() if url.path.endswith('-sources') else lookout.state())
+            except Exception:
+                self.send(502, {'error': 'Watch/Scent source store unavailable; coverage unknown'})
+            return
+        if url.path == '/api/night-shift':
+            try:
+                self.send(200, self.server.companion.night_shift.state())
+            except Exception:
+                self.send(502, {'error': 'Night Shift store unavailable'})
             return
         if url.path == '/api/todos':
             try:
@@ -1576,6 +1610,23 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             companion = self.server.companion
             routes = {'/api/schedule': companion.schedule, '/api/request': companion.request,
+                      '/api/barks-refresh': companion.barks.refresh,
+                      '/api/chat-state': companion.desktop_chat.state,
+                      '/api/chat-send': companion.desktop_chat.send,
+                      '/api/chat-reset': companion.desktop_chat.reset,
+                      '/api/chat-treats': companion.desktop_chat.treats,
+                      '/api/chat-treat-create': companion.desktop_chat.treat_create,
+                      '/api/chat-treat-open': companion.desktop_chat.treat_open,
+                      '/api/chat-profile-save': companion.desktop_chat.profile_save,
+                      '/api/project-save': companion.lookout.project_save,
+                      '/api/project-action': companion.lookout.project_action,
+                      '/api/scent-open': companion.lookout.scent_open,
+                      '/api/watch-save': companion.lookout.watch_save,
+                      '/api/watch-action': companion.lookout.watch_action,
+                      '/api/watch-review': companion.lookout.review,
+                      '/api/night-shift-settings': companion.night_shift.save,
+                      '/api/night-shift-run': companion.night_shift.start,
+                      '/api/night-shift-stop': companion.night_shift.cancel,
                       '/api/refresh': lambda _: companion.refresh(), '/api/notification': companion.mark,
                       '/api/job': companion.job, '/api/custom-edit': companion.custom_edit,
                       '/api/custom-delete': companion.custom_delete,
@@ -1587,12 +1638,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(404, {'error': 'Not found'})
                 return
             result = routes[path](data)
-            self.send(202 if path in ('/api/request', '/api/refresh', '/api/job', '/api/health-check', '/api/health-action') else 200, result)
+            self.send(202 if path in ('/api/chat-send', '/api/request', '/api/refresh', '/api/job', '/api/health-check', '/api/health-action', '/api/night-shift-run', '/api/watch-review') else 200, result)
         except (ValueError, UnicodeError) as exc:
             self.send(400, {'error': str(exc)})
         except LookupError as exc:
             self.send(404, {'error': str(exc)})
         except Exception as exc:
+            if urlsplit(self.path).path.startswith('/api/chat-'):
+                self.send(502, {'error': 'Chat store/runtime unavailable; private diagnostics withheld'})
+                return
+            if urlsplit(self.path).path.startswith(('/api/project-', '/api/watch-', '/api/scent-')):
+                self.send(502, {'error': 'Watch/Scent store/runtime unavailable; private diagnostics withheld'})
+                return
+            if urlsplit(self.path).path.startswith('/api/night-shift'):
+                self.send(502, {'error': 'Night Shift store/runtime unavailable; private diagnostics withheld'})
+                return
             self.server.companion.error('Companion API error', exc)
             self.send(502, {'error': str(exc)[:2000]})
 

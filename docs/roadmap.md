@@ -49,7 +49,7 @@ Published downloads are listed in the repository Releases section; not every his
 3. Reproducible native build automation, improved packaged native CI, and interactive Keychain validation.
 4. Broader server-platform service management beyond the macOS bridge installer.
 5. Evaluate lower-latency background delivery against CPU/network/privacy cost; current idle detection is polling, not push.
-6. Review token scoping/rotation ergonomics for wider deployments. Current design is single-profile, not multi-tenant.
+6. Review token scoping/rotation ergonomics for wider deployments. The current bridge token grants access to all exposed Chat profiles; it is not a multi-tenant or fine-grained role boundary.
 7. Decide public repository/domain/landing page only after approval. No domain ownership or availability is asserted.
 
 ## Known limits

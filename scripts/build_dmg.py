@@ -6,6 +6,8 @@ root=Path(__file__).resolve().parent.parent
 version=json.loads((root/'package.json').read_text())['version']
 app=root/'dist'/'Woof-darwin-arm64'/'Woof.app'
 if not app.is_dir(): raise SystemExit('Run npm run package first.')
+# Fail closed: a valid DMG checksum cannot prove its enclosed app is correctly signed.
+subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(app)],check=True)
 output=root/'dist'/f'Woof-{version}-arm64.dmg'
 with tempfile.TemporaryDirectory(prefix='hermes-nudge-dmg-',dir=os.environ.get('TMPDIR')) as temp:
  stage=Path(temp)/'installer';stage.mkdir()

@@ -10,3 +10,7 @@ __pycache__/
 connection.json
 token
 .DS_Store
+assets/Nudge.iconset/
+# Machine-specific native QA probes; release tests use isolated portable fixtures.
+verify-installed.cjs
+verify-native.cjs

@@ -15,6 +15,6 @@ jobs:
           python-version: '3.11'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm test
-      - run: python3 -B -m unittest test_backend test_bridge_service -v
+      - run: xvfb-run --auto-servernum npm test
+      - run: python3 -B -m unittest test_backend test_bridge_service test_night_shift test_night_shift_codex test_lookout test_desktop_chat test_barks -v
       - run: node test-ui.cjs

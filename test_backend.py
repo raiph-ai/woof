@@ -1288,6 +1288,7 @@ class BackendTests(unittest.TestCase):
         status, _, body = self.http(path='/api/info')
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), {'kind': 'hermes-nudge', 'protocol_version': 1,
+                                          'capabilities': ['desktop-chat-v1', 'barks-v1'],
                                           'profile': 'work', 'origin': self.server.origin, 'tls': False})
         self.assertEqual(json.loads(self.http()[2])['status']['profile'], 'work')
         self.assertNotIn(self.app.token, body.decode())

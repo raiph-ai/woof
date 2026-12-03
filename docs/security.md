@@ -10,7 +10,7 @@ No pairing token, personal profile database, conversation transcript, live deplo
 
 ## Pairing is privileged
 
-The bridge token can read profile context and authorize requests that use Hermes tools. Treat it as a password. The current single-profile token is not a fine-grained role-based permission system or multi-tenant security boundary.
+The bridge token can read context and authorize requests using Hermes tools across every Chat profile exposed by the paired bridge. Barks also summarizes exposed connected-provider accounts. Lookout remains bound to the bridge's configured profile. Treat the token as a password trusted to operate all exposed profiles—not as a single-profile credential, fine-grained role-based permission system or multi-tenant security boundary.
 
 Default server binding is loopback. Prefer SSH or trusted HTTPS. Direct LAN HTTP requires explicit opt-ins on both client and server and exposes tokens/content in plaintext; never port-forward it to the public Internet. TLS verification stays enabled. Exact Host/Origin checks and authenticated reads/writes remain mandatory.
 

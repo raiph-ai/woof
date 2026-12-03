@@ -25,7 +25,7 @@ Use Node 24, npm, Python 3.9+, and Playwright Chromium for source tests. Native 
 npm ci
 npx playwright install chromium
 npm test
-python3 -B -m unittest test_backend test_bridge_service -v
+python3 -B -m unittest test_backend test_bridge_service test_night_shift test_night_shift_codex -v
 node test-ui.cjs
 npm start
 ```
@@ -82,7 +82,7 @@ The package command trims the generated English-only client. Build/test/source f
 7. Produce checksums and a ZIP containing exactly the DMG; verify enclosed SHA256 matches the original.
 8. Upload assets to the release and read back repository visibility, release tag/assets, and main commit.
 
-Signing is currently ad-hoc, not notarization. Do not remove graphics/audio libraries speculatively to shrink the app. Prefer measured cuts in redundant build material and unused locale resources over unsafe runtime stripping.
+Signing is currently ad-hoc, not notarization. `npm run package` trims first, then re-signs the final bundle and runs deep/strict signature verification. The DMG builder refuses an app that fails that check; an intact DMG checksum alone does not prove the enclosed app is signed correctly. Do not modify the app after signing. Do not remove graphics/audio libraries speculatively to shrink the app. Prefer measured cuts in redundant build material and unused locale resources over unsafe runtime stripping.
 
 ## Release hygiene
 

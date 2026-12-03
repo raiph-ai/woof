@@ -6,13 +6,17 @@
 
 Woof lives on your Mac while Hermes can run on another machine. It brings new replies and task results to your desktop, and offers contextual follow-ups you can choose to send back to Hermes. It is a companion, not a Hermes fork or an autonomous action engine.
 
-**Current version: 0.4.5 · macOS Apple silicon · Open source**
+**Current version: 0.7.0 · macOS Apple silicon · Open source**
 
 ## Start here
 
 - [Documentation home](docs/index.md)
-- [Download the current release](https://github.com/raiph-ai/woof/releases/tag/v0.4.5)
+- [Latest release and installers](https://github.com/raiph-ai/woof/releases/latest)
 - [Installation and pairing](docs/setup.md)
+- [Woof Watch and Scent](docs/watch-scent.md)
+- [Night Shift draft preparation](docs/night-shift.md)
+- [Desktop chat and profile switching](docs/desktop-chat.md)
+- [Barks usage and limits](docs/barks.md)
 - [How it works](docs/architecture.md)
 - [User guide](docs/usage.md)
 - [Troubleshooting](docs/troubleshooting.md)
@@ -26,11 +30,15 @@ Woof is a public, open-source project. **GitHub Pages is not enabled.** Source, 
 ## What it does
 
 - Small draggable white/grey wolf with unread badge, tail-wag and round-mouth notification reaction.
+- Floating **Chat** workspace with a profile-icon roster, named resumable **Treats**, editable profile photos, draft recovery and a saved always-on-top preference. **Lookout** retains all existing panels and tools.
+- **Barks:** provider-reported usage and limit windows, honest remaining-quota charts, source timestamps and API usage metrics; unavailable limits are never invented.
 - Four panels: **Notifications**, **To-do**, **Proactive**, and **Ideas for you**. Complete or reopen saved tasks directly from To-do; contextual coaching defaults to every two hours with a 15-minute-to-daily Settings slider.
 - New user-visible final Hermes replies from the connected profile, durable task results, and configurable scheduled-event sources.
 - First-launch inbox cutoff and durable deduplication; no bulk backfill of old assistant messages.
 - **Wolf bark**, **Little howl**, or **None**, with preview. Bark uses the uploaded recording decoded to WAV, not the old synthesized tone.
-- Contextual model reflection only when requested; suggestions never execute without a click.
+- Woof Watch: durable project responsibilities and explicitly enabled, source-bound read-only reviews; completion is user-confirmed.
+- Woof Scent: saved project decisions/next action and source changes since a deliberate resume checkpoint.
+- Night Shift: opt-in bounded draft preparation; suggestions never execute external actions without confirmation.
 - Real Hermes scheduling/request integration, without changing Hermes core or starting its scheduler.
 - Configurable server URL, session-only pairing by default, and optional Keychain-backed persistence.
 - Readable light/dark presentation, 85% default background opacity, card dismissal, acknowledge-all, panel reorder, and counters.
@@ -38,7 +46,7 @@ Woof is a public, open-source project. **GitHub Pages is not enabled.** Source, 
 
 ## Two-part setup
 
-**Client Mac:** open `Woof-0.4.5-arm64.dmg` and drag Woof into Applications. The packaged client needs no Python, Node, or Hermes. Quit an older client before replacing it. This build is ad-hoc signed, **not Apple-notarized**.
+**Client Mac:** open `Woof-0.7.0-arm64.dmg` and drag Woof into Applications. The packaged client needs no Python, Node, or Hermes. Quit an older client before replacing it. This build is ad-hoc signed, **not Apple-notarized**.
 
 **Hermes host:** obtain this source and run the bridge beside an existing Hermes installation:
 
@@ -67,9 +75,9 @@ See the [developer guide](docs/development.md) for native tests, sound/source ve
 
 ## Safety and current limits
 
-Tokens authorize context access and agent requests. Protect them like passwords. The client loads bundled UI, keeps credentials out of restored renderer configuration, and has no plaintext credential-persistence fallback. The bridge authenticates reads/writes, checks Host/Origin, reads Hermes history without mutating it, and retains normal approval boundaries. No telemetry or automatic paid analysis loop is introduced.
+Tokens authorize context access and agent requests. Protect them like passwords. The client loads bundled UI, keeps credentials out of restored renderer configuration, and has no plaintext credential-persistence fallback. The bridge authenticates reads/writes, checks Host/Origin, reads Hermes history without mutating it, and retains normal approval boundaries. No telemetry is introduced. Proactive coaching can use provider credits; recurring Watch and Night Shift reviews require explicit opt-in.
 
-Single connected profile; no multi-tenant roles. Native client verified on macOS arm64. Background detection uses polling, not instant push. Keychain can require interactive authorization. Developer ID signing, notarization, and wider desktop-platform validation remain future work. Electron is still the main size/RAM baseline.
+One paired bridge connection; chat can select its available Hermes profiles. Lookout tools still use the bridge's configured profile. Pairing grants access to those chat profiles; there are no multi-tenant roles. Native client verified on macOS arm64. Background detection uses polling, not instant push. Keychain can require interactive authorization. Developer ID signing, notarization, and wider desktop-platform validation remain future work. Electron is still the main size/RAM baseline.
 
 ## License and public-release gate
 

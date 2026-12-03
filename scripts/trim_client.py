@@ -3,7 +3,7 @@
 Keep all English variants, ICU international date/time data, graphics and audio libraries.
 """
 from pathlib import Path
-import shutil
+import shutil, subprocess
 root=Path(__file__).resolve().parent.parent
 resources=root/'dist/Woof-darwin-arm64/Woof.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources'
 assert (resources/'en.lproj').is_dir(), 'Unexpected Electron layout: refusing to trim'
@@ -18,3 +18,7 @@ for locale in resources.glob('*.lproj'):
 lock=root/'dist/Woof-darwin-arm64/Woof.app/Contents/Resources/app/node_modules/.package-lock.json'
 if lock.is_file():saved+=lock.stat().st_size;lock.unlink()
 print('English-only runtime:',removed,'unused locale directories removed;',saved,'bytes removed; ICU/audio/licenses retained')
+# Sign only after the final bundle mutation; trimming invalidates Electron's original seal.
+app=root/'dist/Woof-darwin-arm64/Woof.app'
+subprocess.run(['codesign','--force','--deep','--sign','-',str(app)],check=True)
+subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(app)],check=True)

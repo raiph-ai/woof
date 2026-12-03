@@ -14,7 +14,7 @@ At rest, the mouth is small and nearly neutral. The approved round-eye artwork u
 
 ### Notifications
 
-New user-visible final Hermes replies from the connected profile, companion task outcomes, and applicable scheduled-job results. Expand a card to read it; mark it read or dismiss it. The initial visible list is bounded and offers Show older notifications.
+New user-visible final Hermes replies from the connected profile, companion task outcomes, and applicable scheduled-job results. New eligible results open automatically by default; turn off **Automatically open new notification results** in Settings to use click-Woof-to-open mode. Startup snapshots do not reopen historical results, and new arrivals do not interrupt open settings or a notification you are reading. Expand a card to read it; mark it read or dismiss it. The initial visible list is bounded and offers Show older notifications. Polling preserves long-result reading positions.
 
 There is no old-conversation backfill on bridge activation. Existing saved companion records are additionally filtered by the desktop's persistent first-launch cutoff. Upgrading an already-initialized client keeps that cutoff.
 
@@ -46,7 +46,7 @@ Useful email alerts focus on a specific message, urgency/deadline, a verified me
 
 ## To-dos
 
-Choose To-do in Add item. Enter a title, details, due date, and optionally a reminder date/time. Reminder time uses your desktop timezone and is sent as an explicit timezone-aware timestamp; the due date is a calendar day. Manage To-dos in Settings to edit, complete, reopen, or delete items. Completing/deleting cancels future reminders and preserves notification history.
+Click **+** in the To-do panel header to add an item directly, without opening Settings. The form starts in To-do mode with today's local date prefilled and editable; enter a title and Save to-do. Details and a reminder are optional. Cancel preserves your draft. You can also choose To-do in Add item. Reminder time uses your desktop timezone and is sent as an explicit timezone-aware timestamp; the due date is a calendar day. Manage To-dos in Settings to edit, complete, reopen, or delete items. Completing/deleting cancels future reminders and preserves notification history.
 
 To-dos are stored on the bridge, not executed by Hermes or turned into model-powered cron jobs. A reminder is emitted once when due, survives bridge restart, and uses the currently selected Wolf bark/Little howl/None setting through the normal notification pipeline. Missed reminders catch up when the bridge resumes. Woof must be running/connected to play sound; idle background delivery is polled, not instantaneous.
 
