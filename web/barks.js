@@ -107,7 +107,7 @@
     if (snapshot?.refreshing || pendingRevision !== null) {
       if (Date.now() >= pollDeadline) { feedback('The provider check has not completed yet. Reopen Barks to check again.', true); return; }
       timer = setTimeout(() => read(), 1000);
-    }
+    } else timer = setTimeout(refresh, 61000);
   }
   async function read() {
     if (!active || !visible || !window.nudgeConnected) return null;

@@ -1,6 +1,6 @@
 # Barks — provider usage and limits
 
-**Barks** is Woof's provider-usage tab, alongside **Chat** and **Lookout**. It reads the model accounts configured on the connected Hermes host and displays the usage information their providers actually expose. Opening Barks checks a recent cached snapshot; a stale or missing snapshot requests a background provider refresh. **Refresh** explicitly requests another check.
+**Barks** is Woof's provider-usage tab, alongside **Chat** and **Lookout**. It reads the model accounts configured on the connected Hermes host and displays the usage information their providers actually expose. Opening Barks checks a recent cached snapshot; a stale or missing snapshot requests a background provider refresh. **Refresh** explicitly requests another check. While Barks remains visible, it checks again approximately once per minute; polling stops when the tab or panel is hidden.
 
 ## What the charts mean
 
